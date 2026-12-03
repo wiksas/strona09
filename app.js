@@ -4,12 +4,13 @@
   const DAYS = 24;
   const PULL_TOTAL = 1000;
   const PUSH_PER_DAY = 10;
-  // Postęp leży w osobnej gałęzi, żeby zapisy nie przebudowywały strony na GitHub Pages.
-  const GH = { owner: "wiksas", repo: "strona09", branch: "postep", path: "postep.json" };
-  const API = `https://api.github.com/repos/${GH.owner}/${GH.repo}/contents/${GH.path}`;
+  // Wspólny zapis bez logowania: publiczny obiekt na restful-api.dev (50 zapytań dziennie na urządzenie).
+  const STORE_URL = "https://api.restful-api.dev/objects/ff808181a2289a8e01a23d34793473d9";
+  const STORE_NAME = "kalendarz-adwentowy";
   const CACHE_KEY = "adwent-podciagniecia-v1";
-  const TOKEN_KEY = "adwent-github-token";
-  const REFRESH_AFTER_MS = 20000;
+  const OLD_TOKEN_KEY = "adwent-github-token";
+  // Rzadko, bo każde odświeżenie zużywa zapytanie z dziennego limitu.
+  const REFRESH_AFTER_MS = 2 * 60 * 1000;
   // Rozrzucona kolejność jak w kartonowym kalendarzu; stała, żeby okienka nie skakały.
   const ORDER = [14, 3, 21, 8, 1, 17, 11, 24, 6, 19, 2, 13, 9, 22, 5, 16, 12, 4, 20, 7, 23, 10, 15, 18];
 
@@ -21,7 +22,6 @@
   const dialog = $("day-dialog");
   const doors = new Map();
   let openDay = 0;
-  let token = storageGet(TOKEN_KEY);
   let done = new Set(readCache());
   let sync = { state: "loading" };
   let lastPull = 0;
@@ -64,41 +64,25 @@
   const cleanDays = (arr) => (Array.isArray(arr) ? arr.filter((d) => Number.isInteger(d) && d >= 1 && d <= DAYS) : []);
   const sortedDays = (set) => [...set].sort((a, b) => a - b);
 
-  /* Pamięć urządzenia: token i ostatni stan z GitHuba (pokazywany, zanim przyjdzie świeży). */
-  let storageWarned = false;
-  function storageWarn() {
-    if (storageWarned) return;
-    storageWarned = true;
-    const el = $("storage-error");
-    el.textContent = "Ta przeglądarka nie pozwala zapisywać danych (np. tryb prywatny). Token trzeba będzie wkleić ponownie po zamknięciu strony.";
-    el.hidden = false;
-  }
-  function storageGet(key) {
-    try {
-      return localStorage.getItem(key);
-    } catch {
-      storageWarn();
-      return null;
-    }
-  }
-  function storageSet(key, value) {
-    try {
-      if (value === null) localStorage.removeItem(key);
-      else localStorage.setItem(key, value);
-    } catch {
-      storageWarn();
-    }
-  }
+  /* Pamięć urządzenia: ostatni stan z serwera, pokazywany zanim przyjdzie świeży. */
   function readCache() {
     try {
-      return cleanDays(JSON.parse(storageGet(CACHE_KEY) || "[]"));
+      // Token z poprzedniej wersji strony nie jest już potrzebny, więc nie zostaje w przeglądarce.
+      localStorage.removeItem(OLD_TOKEN_KEY);
+      return cleanDays(JSON.parse(localStorage.getItem(CACHE_KEY) || "[]"));
     } catch {
       return [];
     }
   }
-  const writeCache = () => storageSet(CACHE_KEY, JSON.stringify(sortedDays(done)));
+  function writeCache() {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(sortedDays(done)));
+    } catch {
+      // Bez pamięci podręcznej strona dalej działa, tylko po starcie czeka na serwer.
+    }
+  }
 
-  /* GitHub */
+  /* Serwer */
   class SyncError extends Error {
     constructor(kind, status) {
       super(kind);
@@ -107,59 +91,52 @@
     }
   }
 
-  async function gh(method, body) {
-    const headers = { Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
-    if (token) headers.Authorization = `Bearer ${token}`;
-    if (body) headers["Content-Type"] = "application/json";
-    const url = method === "GET" ? `${API}?ref=${GH.branch}` : API;
+  async function request(method, body) {
     try {
-      return await fetch(url, { method, headers, body: body && JSON.stringify(body), cache: "no-store" });
+      return await fetch(STORE_URL, {
+        method,
+        headers: body ? { "Content-Type": "application/json" } : {},
+        body: body && JSON.stringify(body),
+        cache: "no-store",
+      });
     } catch {
       throw new SyncError("network");
     }
   }
 
   function failFor(res) {
-    if (res.status === 401) return new SyncError("auth", 401);
-    if (res.status === 403 || res.status === 429) return new SyncError(token ? "auth" : "limit", res.status);
+    if (res.status === 429) return new SyncError("limit", 429);
+    if (res.status === 404) return new SyncError("gone", 404);
     return new SyncError("http", res.status);
   }
 
   async function fetchRemote() {
-    const res = await gh("GET");
-    if (res.status === 404) return { days: [], sha: undefined };
+    const res = await request("GET");
     if (!res.ok) throw failFor(res);
-    const data = await res.json();
     try {
-      return { days: cleanDays(JSON.parse(atob(data.content.replace(/\s/g, ""))).days), sha: data.sha };
+      const data = await res.json();
+      return cleanDays(data.data.days);
     } catch {
       throw new SyncError("data");
     }
   }
 
-  // Zmiana nakładana na świeży stan z GitHuba, więc nie nadpisuje tego, co zapisało inne urządzenie.
-  async function pushChange(change, message) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const remote = await fetchRemote();
-      const next = new Set(remote.days);
-      change(next);
-      const content = btoa(JSON.stringify({ days: sortedDays(next) }) + "\n");
-      const res = await gh("PUT", { message, content, sha: remote.sha, branch: GH.branch });
-      if (res.ok) return next;
-      // 409/422: plik zmienił się między odczytem a zapisem, więc ponów na nowym stanie.
-      if (res.status !== 409 && res.status !== 422) throw failFor(res);
-    }
-    throw new SyncError("conflict");
+  // Zmiana nakładana na świeży stan z serwera, więc nie nadpisuje tego, co zapisało inne urządzenie.
+  async function pushChange(change) {
+    const next = new Set(await fetchRemote());
+    change(next);
+    const res = await request("PUT", { name: STORE_NAME, data: { days: sortedDays(next) } });
+    if (!res.ok) throw failFor(res);
+    return next;
   }
 
   function errorText(err) {
     switch (err.kind) {
-      case "network": return "brak połączenia z internetem albo z GitHubem.";
-      case "auth": return "token nie działa (wygasł albo nie ma uprawnienia Contents: Read and write). Odłącz urządzenie i wklej nowy token.";
-      case "limit": return "GitHub chwilowo ogranicza zapytania bez tokena. Spróbuj za kilka minut.";
-      case "data": return `plik ${GH.path} w gałęzi ${GH.branch} ma nieprawidłową treść.`;
-      case "conflict": return "inne urządzenie zapisywało w tym samym czasie. Spróbuj jeszcze raz.";
-      default: return `GitHub odpowiedział kodem ${err.status}.`;
+      case "network": return "brak połączenia z internetem albo serwer nie odpowiada.";
+      case "limit": return "wyczerpany dzienny limit darmowego serwera (50 zapytań z jednego urządzenia). Jutro zadziała znowu.";
+      case "gone": return "serwer nie ma już zapisanego postępu.";
+      case "data": return "serwer zwrócił dane w nieznanym formacie.";
+      default: return `serwer odpowiedział kodem ${err.status}.`;
     }
   }
 
@@ -168,8 +145,7 @@
     sync = { state: "loading" };
     render();
     try {
-      const remote = await fetchRemote();
-      done = new Set(remote.days);
+      done = new Set(await fetchRemote());
       writeCache();
       lastPull = Date.now();
       sync = { state: "ready" };
@@ -179,17 +155,17 @@
     render();
   }
 
-  async function save(change, message) {
-    if (!token || sync.state === "saving" || sync.state === "loading") return;
+  async function save(change) {
+    if (sync.state === "saving" || sync.state === "loading") return;
     const before = new Set(done);
     change(done);
     sync = { state: "saving" };
     render();
     try {
-      done = await pushChange(change, message);
+      done = await pushChange(change);
       lastPull = Date.now();
       const time = new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
-      sync = { state: "saved", text: `Zapisano na GitHubie o ${time}.` };
+      sync = { state: "saved", text: `Zapisano o ${time}. Widać to na każdym urządzeniu.` };
     } catch (err) {
       done = before;
       sync = { state: "error", text: `Nie zapisano zmiany: ${errorText(err)}` };
@@ -280,20 +256,16 @@
   }
 
   function renderSync() {
-    const line = $("sync-status");
-    const msg = $("sync-text");
-    line.classList.toggle("is-error", sync.state === "error");
+    const busy = sync.state === "saving" || sync.state === "loading";
+    $("sync-status").classList.toggle("is-error", sync.state === "error");
     $("sync-retry").hidden = sync.state !== "error";
 
-    if (sync.state === "loading") msg.textContent = "Wczytuję postęp z GitHuba…";
-    else if (sync.state === "saving") msg.textContent = "Zapisuję na GitHubie…";
-    else if (sync.text) msg.textContent = sync.text;
-    else if (token) msg.textContent = "Postęp z GitHuba jest aktualny.";
-    else msg.innerHTML = 'Postęp z GitHuba. To urządzenie tylko podgląda: <a href="#github">połącz je</a>, żeby odhaczać.';
+    let text = sync.text || "Postęp jest aktualny na każdym urządzeniu.";
+    if (sync.state === "loading") text = "Wczytuję postęp…";
+    else if (sync.state === "saving") text = "Zapisuję…";
+    $("sync-text").textContent = text;
 
-    $("gh-connected").hidden = !token;
-    $("gh-connect").hidden = Boolean(token);
-    $("reset-btn").disabled = done.size === 0 || sync.state === "saving" || sync.state === "loading";
+    $("reset-btn").disabled = done.size === 0 || busy;
   }
 
   function openDialog(day) {
@@ -316,100 +288,41 @@
     $("dlg-push-label").textContent = pushWord(p.push);
     $("dlg-sum").textContent = `Razem z poprzednimi dniami: ${p.pullSum} z ${PULL_TOTAL} podciągnięć i ${p.pushSum} z ${PUSH_TOTAL} pompek.`;
 
-    toggle.hidden = false;
-    toggle.disabled = false;
-    toggle.classList.add("btn-primary");
-
     if (locked && !isDone) {
       status.textContent = `To okienko otworzysz ${openDay} grudnia.`;
       toggle.hidden = true;
-    } else if (!token) {
-      status.textContent = isDone ? "Zrobione. Żeby coś zmienić, połącz to urządzenie z GitHubem." : "Żeby odhaczać, połącz to urządzenie z GitHubem.";
-      toggle.textContent = "Połącz z GitHubem";
-    } else if (sync.state === "loading" || sync.state === "saving") {
-      status.textContent = isDone ? "Zrobione." : "";
+      return;
+    }
+
+    status.textContent = isDone ? "Zrobione." : "";
+    toggle.hidden = false;
+    toggle.classList.toggle("btn-primary", !isDone);
+    if (sync.state === "loading" || sync.state === "saving") {
       toggle.textContent = sync.state === "loading" ? "Wczytuję postęp…" : "Zapisuję…";
       toggle.disabled = true;
     } else {
-      status.textContent = isDone ? "Zrobione." : "";
       toggle.textContent = isDone ? "Cofnij odhaczenie" : "Zrobione, odhacz";
-      toggle.classList.toggle("btn-primary", !isDone);
+      toggle.disabled = false;
     }
   }
 
   function onDialogToggle() {
     const day = openDay;
     dialog.close();
-    if (!token) {
-      $("gh-connect").scrollIntoView({ block: "center" });
-      $("token-input").focus({ preventScroll: true });
-      return;
-    }
     if (isLocked(day, now()) && !done.has(day)) return;
     const add = !done.has(day);
-    save(
-      (set) => (add ? set.add(day) : set.delete(day)),
-      `Dzień ${day}: ${add ? "zrobione" : "cofnięte"}`,
-    );
-  }
-
-  async function connect(event) {
-    event.preventDefault();
-    const input = $("token-input");
-    const status = $("connect-status");
-    const button = $("connect-btn");
-    const fail = (text) => {
-      status.textContent = text;
-      status.classList.add("is-error");
-      input.setAttribute("aria-invalid", "true");
-      input.focus();
-    };
-
-    const value = input.value.trim();
-    if (!value) return fail("Wklej najpierw token.");
-
-    status.classList.remove("is-error");
-    status.textContent = "Sprawdzam token…";
-    button.disabled = true;
-    token = value;
-    try {
-      await fetchRemote();
-    } catch (err) {
-      token = null;
-      button.disabled = false;
-      return fail(err.kind === "auth"
-        ? "GitHub nie przyjął tego tokena. Sprawdź, czy skopiowałeś go w całości i czy ma dostęp do repozytorium strona09."
-        : `Nie udało się połączyć: ${errorText(err)}`);
-    }
-    button.disabled = false;
-    storageSet(TOKEN_KEY, token);
-    input.value = "";
-    input.removeAttribute("aria-invalid");
-    status.textContent = "";
-    await pull();
-    $("disconnect-btn").focus();
-  }
-
-  function disconnect() {
-    token = null;
-    storageSet(TOKEN_KEY, null);
-    sync = { state: "ready" };
-    $("connect-status").classList.remove("is-error");
-    $("connect-status").textContent = "Urządzenie odłączone, token usunięty z tej przeglądarki.";
-    render();
-    $("token-input").focus();
+    save((set) => (add ? set.add(day) : set.delete(day)));
   }
 
   function resetAll() {
-    if (!confirm("Usunąć cały postęp z GitHuba? Zniknie na wszystkich urządzeniach.")) return;
-    save((set) => set.clear(), "Wyczyszczenie postępu");
+    if (!confirm("Usunąć cały postęp? Zniknie na wszystkich urządzeniach.")) return;
+    save((set) => set.clear());
   }
 
   $("pull-total").textContent = PULL_TOTAL;
   $("push-total").textContent = PUSH_TOTAL;
   $("pull-bar").max = PULL_TOTAL;
   $("push-bar").max = PUSH_TOTAL;
-  $("repo-name").textContent = `${GH.owner}/${GH.repo}`;
 
   buildBoard();
   render();
@@ -424,8 +337,6 @@
     if (e.target === dialog) dialog.close();
   });
   $("sync-retry").addEventListener("click", pull);
-  $("connect-form").addEventListener("submit", connect);
-  $("disconnect-btn").addEventListener("click", disconnect);
   $("reset-btn").addEventListener("click", resetAll);
   // Telefon często wraca do karty po czasie: odśwież blokady, "dziś" i stan z innych urządzeń.
   document.addEventListener("visibilitychange", () => {

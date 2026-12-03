@@ -22,7 +22,6 @@
       <button type="button" id="today-btn" class="btn btn-primary" hidden></button>
     </div>
     <p id="sync-status" class="sync-line" aria-live="polite"><span id="sync-text"></span> <button type="button" id="sync-retry" class="btn btn-small" hidden>Spróbuj ponownie</button></p>
-    <p id="storage-error" class="alert" role="alert" hidden></p>
   </header>
 
   <main class="wrap">
@@ -48,46 +47,17 @@
       <p id="empty-hint" class="hint">Nic jeszcze nie odhaczone. Zacznij od okienka 1.</p>
     </section>
 
-    <section aria-labelledby="github-title" class="sync" id="github">
-      <h2 id="github-title">Zapis na GitHubie</h2>
-      <p>Postęp leży w repozytorium <strong id="repo-name"></strong>, w pliku <code>postep.json</code> w gałęzi <code>postep</code>. Każde urządzenie go widzi, a odhaczać może urządzenie połączone tokenem. Token wklejasz raz na każdym urządzeniu.</p>
-
-      <div id="gh-connect">
-        <details class="howto">
-          <summary>Jak zrobić token (2 minuty)</summary>
-          <ol>
-            <li>Otwórz <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">nowy token na GitHubie</a>.</li>
-            <li>Nazwa dowolna, np. „kalendarz”. Ważność: do końca grudnia albo dłużej.</li>
-            <li>Repository access: <strong>Only select repositories</strong> i wybierz <strong>strona09</strong>.</li>
-            <li>Permissions, Repository permissions: <strong>Contents</strong> ustaw na <strong>Read and write</strong>.</li>
-            <li>Kliknij Generate token, skopiuj go i wklej niżej.</li>
-          </ol>
-          <p>Token pozwala zmieniać pliki tylko w tym jednym repozytorium. Zostaje w tej przeglądarce, więc nie wklejaj go na cudzym urządzeniu.</p>
-        </details>
-
-        <form id="connect-form" class="field" novalidate>
-          <label for="token-input">Token GitHub</label>
-          <div class="field-row">
-            <input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" aria-describedby="connect-status">
-            <button type="submit" id="connect-btn" class="btn">Połącz to urządzenie</button>
-          </div>
-          <p id="connect-status" class="status" aria-live="polite"></p>
-        </form>
-      </div>
-
-      <div id="gh-connected" class="connected" hidden>
-        <p>To urządzenie jest połączone i zapisuje postęp na GitHubie.</p>
-        <div class="field-row">
-          <button type="button" id="disconnect-btn" class="btn">Odłącz to urządzenie</button>
-          <button type="button" id="reset-btn" class="btn btn-quiet">Wyczyść cały postęp</button>
-        </div>
-      </div>
+    <section aria-labelledby="save-title" class="sync">
+      <h2 id="save-title">Zapis</h2>
+      <p>Postęp zapisuje się na darmowym serwerze restful-api.dev, więc na telefonie i komputerze widzisz to samo, bez logowania. Adres zapisu jest w kodzie strony, więc technicznie każdy, kto go tam znajdzie, mógłby zmienić postęp.</p>
+      <p>Serwer przyjmuje 50 zapytań dziennie z jednego urządzenia. Wejście na stronę zużywa jedno, odhaczenie dwa.</p>
+      <button type="button" id="reset-btn" class="btn">Wyczyść cały postęp</button>
     </section>
   </main>
 
   <footer class="wrap foot">
     <p>Plan: pompki to numer dnia razy 10. Podciągnięcia rosną o 3, 3, 4 i tak w kółko, a ostatnie 8 dni ma po jednym więcej, żeby wyszło równo 1000.</p>
-    <p>Odhaczone dni zapisują się jako zmiany w gałęzi <code>postep</code> repozytorium, więc widać tam też historię treningu.</p>
+    <p>Ostatni stan zostaje też w przeglądarce, więc bez internetu widać, co było odhaczone.</p>
   </footer>
 
   <dialog id="day-dialog" aria-labelledby="dlg-title">

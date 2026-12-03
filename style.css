@@ -84,16 +84,6 @@ h1 .goal {
   border-radius: 4px;
 }
 
-a[href] { color: var(--fir); text-underline-offset: 2px; }
-a[href]:hover { text-decoration-thickness: 2px; }
-
-code {
-  padding: 0 .25rem;
-  border-radius: 3px;
-  background: var(--locked);
-  font: .9em/1.4 ui-monospace, Consolas, monospace;
-}
-
 .sync-line {
   margin: 1rem 0 0;
   min-height: 1.5em;
@@ -119,9 +109,6 @@ code {
 
 .btn-primary { background: var(--fir); color: var(--card); }
 .btn-primary:hover:not(:disabled) { background: var(--fir-deep); }
-
-.btn-quiet { border-color: transparent; background: transparent; }
-.btn-quiet:hover:not(:disabled) { background: transparent; }
 
 .btn-small { margin-left: .25rem; padding: .25rem .75rem; font-size: .9375rem; vertical-align: middle; }
 
@@ -248,40 +235,14 @@ progress::-moz-progress-bar { background: var(--fir); }
 .days-done strong { font-family: var(--serif); font-size: 1.25rem; }
 .hint { margin: .25rem 0 0; color: var(--ink-soft); }
 
-/* Zapis na GitHubie */
+/* Zapis */
 .sync {
   margin-top: 2.5rem;
   padding-top: 2rem;
   border-top: 1.5px dashed rgba(42, 36, 32, .35);
 }
-.sync > p { margin: 0 0 1.25rem; max-width: 34rem; }
-.connected p { margin: 0 0 .75rem; }
-
-.howto { margin: 0 0 1.25rem; max-width: 34rem; }
-.howto summary { display: list-item; min-height: 44px; padding: .5rem 0; color: var(--fir); font-weight: 700; }
-.howto summary:hover { text-decoration: underline; text-underline-offset: 3px; }
-.howto ol { margin: .25rem 0 .75rem; padding-left: 1.25rem; }
-.howto li { margin-bottom: .375rem; }
-.howto p { margin: 0; color: var(--ink-soft); }
-
-.field { margin: 0 0 1rem; }
-.field label { display: block; font-weight: 700; margin-bottom: .375rem; }
-.field-row { display: flex; flex-wrap: wrap; gap: .5rem; }
-.field-row input {
-  flex: 1 1 12rem;
-  min-width: 0;
-  min-height: 44px;
-  padding: .5rem .75rem;
-  border: 2px solid var(--ink-soft);
-  border-radius: 4px;
-  background: var(--card);
-  color: var(--ink);
-  font: 1rem/1.2 var(--sans);
-  font-variant-numeric: lining-nums;
-}
-.field-row input::placeholder { color: var(--ink-soft); }
-.status { min-height: 1.5em; margin: .375rem 0 0; font-size: .9375rem; }
-.status.is-error { color: var(--berry); font-weight: 700; }
+.sync > p { margin: 0 0 .75rem; max-width: 34rem; }
+.sync .btn { margin-top: .75rem; }
 
 /* Stopka */
 .foot { padding-top: 2rem; padding-bottom: 3rem; color: var(--ink-soft); font-size: .9375rem; }
