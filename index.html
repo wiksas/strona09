@@ -21,6 +21,7 @@
       <p id="today-text"></p>
       <button type="button" id="today-btn" class="btn btn-primary" hidden></button>
     </div>
+    <p id="sync-status" class="sync-line" aria-live="polite"><span id="sync-text"></span> <button type="button" id="sync-retry" class="btn btn-small" hidden>Spróbuj ponownie</button></p>
     <p id="storage-error" class="alert" role="alert" hidden></p>
   </header>
 
@@ -47,35 +48,46 @@
       <p id="empty-hint" class="hint">Nic jeszcze nie odhaczone. Zacznij od okienka 1.</p>
     </section>
 
-    <section aria-labelledby="sync-title" class="sync">
-      <h2 id="sync-title">Telefon i komputer</h2>
-      <p>Postęp zapisuje się tylko w tej przeglądarce. Żeby przenieść go na inne urządzenie, skopiuj kod tutaj i wklej go tam.</p>
+    <section aria-labelledby="github-title" class="sync" id="github">
+      <h2 id="github-title">Zapis na GitHubie</h2>
+      <p>Postęp leży w repozytorium <strong id="repo-name"></strong>, w pliku <code>postep.json</code> w gałęzi <code>postep</code>. Każde urządzenie go widzi, a odhaczać może urządzenie połączone tokenem. Token wklejasz raz na każdym urządzeniu.</p>
 
-      <div class="field">
-        <label for="export-code">Twój kod</label>
-        <div class="field-row">
-          <input id="export-code" type="text" readonly placeholder="Brak odhaczonych dni">
-          <button type="button" id="copy-btn" class="btn">Kopiuj kod</button>
-        </div>
-        <p id="copy-status" class="status" aria-live="polite"></p>
+      <div id="gh-connect">
+        <details class="howto">
+          <summary>Jak zrobić token (2 minuty)</summary>
+          <ol>
+            <li>Otwórz <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">nowy token na GitHubie</a>.</li>
+            <li>Nazwa dowolna, np. „kalendarz”. Ważność: do końca grudnia albo dłużej.</li>
+            <li>Repository access: <strong>Only select repositories</strong> i wybierz <strong>strona09</strong>.</li>
+            <li>Permissions, Repository permissions: <strong>Contents</strong> ustaw na <strong>Read and write</strong>.</li>
+            <li>Kliknij Generate token, skopiuj go i wklej niżej.</li>
+          </ol>
+          <p>Token pozwala zmieniać pliki tylko w tym jednym repozytorium. Zostaje w tej przeglądarce, więc nie wklejaj go na cudzym urządzeniu.</p>
+        </details>
+
+        <form id="connect-form" class="field" novalidate>
+          <label for="token-input">Token GitHub</label>
+          <div class="field-row">
+            <input id="token-input" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_…" aria-describedby="connect-status">
+            <button type="submit" id="connect-btn" class="btn">Połącz to urządzenie</button>
+          </div>
+          <p id="connect-status" class="status" aria-live="polite"></p>
+        </form>
       </div>
 
-      <form id="import-form" class="field" novalidate>
-        <label for="import-code">Kod z innego urządzenia</label>
+      <div id="gh-connected" class="connected" hidden>
+        <p>To urządzenie jest połączone i zapisuje postęp na GitHubie.</p>
         <div class="field-row">
-          <input id="import-code" type="text" inputmode="numeric" autocomplete="off" placeholder="np. 1,2,3" aria-describedby="import-status">
-          <button type="submit" class="btn">Dodaj dni z kodu</button>
+          <button type="button" id="disconnect-btn" class="btn">Odłącz to urządzenie</button>
+          <button type="button" id="reset-btn" class="btn btn-quiet">Wyczyść cały postęp</button>
         </div>
-        <p id="import-status" class="status" aria-live="polite"></p>
-      </form>
-
-      <button type="button" id="reset-btn" class="btn btn-quiet">Wyczyść cały postęp</button>
+      </div>
     </section>
   </main>
 
   <footer class="wrap foot">
     <p>Plan: pompki to numer dnia razy 10. Podciągnięcia rosną o 3, 3, 4 i tak w kółko, a ostatnie 8 dni ma po jednym więcej, żeby wyszło równo 1000.</p>
-    <p>Dane zostają na Twoim urządzeniu, nic nie jest nigdzie wysyłane.</p>
+    <p>Odhaczone dni zapisują się jako zmiany w gałęzi <code>postep</code> repozytorium, więc widać tam też historię treningu.</p>
   </footer>
 
   <dialog id="day-dialog" aria-labelledby="dlg-title">
