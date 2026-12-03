@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kalendarz adwentowy: 1000 podciągnięć i 3000 pompek</title>
+  <meta name="description" content="24 okienka, codziennie więcej podciągnięć i pompek. Postęp zapisuje się w przeglądarce.">
+  <meta name="theme-color" content="#f3ece0">
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya:wght@700;800&family=Alegreya+Sans:wght@400;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header class="wrap top">
+    <h1>Kalendarz adwentowy <span class="goal">1000 podciągnięć, 3000 pompek</span></h1>
+    <p class="lead">Codziennie jedno okienko i coraz większa porcja. Po 24 dniach masz komplet.</p>
+    <div class="today">
+      <p id="today-text"></p>
+      <button type="button" id="today-btn" class="btn btn-primary" hidden></button>
+    </div>
+    <p id="storage-error" class="alert" role="alert" hidden></p>
+  </header>
+
+  <main class="wrap">
+    <section aria-labelledby="board-title" class="board-section">
+      <h2 id="board-title" class="visually-hidden">Okienka</h2>
+      <div id="board" class="board"></div>
+      <noscript><p class="alert">Kalendarz potrzebuje włączonego JavaScriptu.</p></noscript>
+    </section>
+
+    <section aria-labelledby="progress-title" class="progress">
+      <h2 id="progress-title">Postęp</h2>
+      <div class="meters">
+        <div class="meter">
+          <p class="meter-head"><span>Podciągnięcia</span> <span><strong id="pull-done">0</strong> / <span id="pull-total"></span></span></p>
+          <progress id="pull-bar" aria-label="Podciągnięcia" value="0"></progress>
+        </div>
+        <div class="meter">
+          <p class="meter-head"><span>Pompki</span> <span><strong id="push-done">0</strong> / <span id="push-total"></span></span></p>
+          <progress id="push-bar" aria-label="Pompki" value="0"></progress>
+        </div>
+      </div>
+      <p class="days-done"><strong id="days-done">0</strong> z 24 okienek odhaczonych</p>
+      <p id="empty-hint" class="hint">Nic jeszcze nie odhaczone. Zacznij od okienka 1.</p>
+    </section>
+
+    <section aria-labelledby="sync-title" class="sync">
+      <h2 id="sync-title">Telefon i komputer</h2>
+      <p>Postęp zapisuje się tylko w tej przeglądarce. Żeby przenieść go na inne urządzenie, skopiuj kod tutaj i wklej go tam.</p>
+
+      <div class="field">
+        <label for="export-code">Twój kod</label>
+        <div class="field-row">
+          <input id="export-code" type="text" readonly placeholder="Brak odhaczonych dni">
+          <button type="button" id="copy-btn" class="btn">Kopiuj kod</button>
+        </div>
+        <p id="copy-status" class="status" aria-live="polite"></p>
+      </div>
+
+      <form id="import-form" class="field" novalidate>
+        <label for="import-code">Kod z innego urządzenia</label>
+        <div class="field-row">
+          <input id="import-code" type="text" inputmode="numeric" autocomplete="off" placeholder="np. 1,2,3" aria-describedby="import-status">
+          <button type="submit" class="btn">Dodaj dni z kodu</button>
+        </div>
+        <p id="import-status" class="status" aria-live="polite"></p>
+      </form>
+
+      <button type="button" id="reset-btn" class="btn btn-quiet">Wyczyść cały postęp</button>
+    </section>
+  </main>
+
+  <footer class="wrap foot">
+    <p>Plan: pompki to numer dnia razy 10. Podciągnięcia rosną o 3, 3, 4 i tak w kółko, a ostatnie 8 dni ma po jednym więcej, żeby wyszło równo 1000.</p>
+    <p>Dane zostają na Twoim urządzeniu, nic nie jest nigdzie wysyłane.</p>
+  </footer>
+
+  <dialog id="day-dialog" aria-labelledby="dlg-title">
+    <h2 id="dlg-title"></h2>
+    <div class="dlg-reps">
+      <p><strong id="dlg-pull"></strong> <span id="dlg-pull-label"></span></p>
+      <p><strong id="dlg-push"></strong> <span id="dlg-push-label"></span></p>
+    </div>
+    <p id="dlg-sum" class="dlg-sum"></p>
+    <p id="dlg-status" class="dlg-status"></p>
+    <div class="dlg-actions">
+      <button type="button" id="dlg-toggle" class="btn btn-primary"></button>
+      <button type="button" id="dlg-close" class="btn">Zamknij</button>
+    </div>
+  </dialog>
+</body>
+</html>
